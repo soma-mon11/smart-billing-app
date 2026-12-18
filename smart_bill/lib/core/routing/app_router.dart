@@ -3,7 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/auth_placeholder_screen.dart';
-import '../../features/dashboard/presentation/dashboard_placeholder_screen.dart';
+import '../../features/customers/presentation/customers_screen.dart';
+import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/invoices/presentation/invoices_screen.dart';
+import '../../features/products/presentation/products_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
+import '../widgets/app_navigation_shell.dart';
 import 'app_routes.dart';
 
 /// Provides the application's [GoRouter] instance via Riverpod.
@@ -11,10 +16,57 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.dashboard,
     routes: [
-      GoRoute(
-        path: AppRoutes.dashboard,
-        name: 'dashboard',
-        builder: (context, state) => const DashboardPlaceholderScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppNavigationShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.dashboard,
+                name: 'dashboard',
+                builder: (context, state) => const DashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.customers,
+                name: 'customers',
+                builder: (context, state) => const CustomersScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.products,
+                name: 'products',
+                builder: (context, state) => const ProductsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.invoices,
+                name: 'invoices',
+                builder: (context, state) => const InvoicesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.settings,
+                name: 'settings',
+                builder: (context, state) => const SettingsScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.auth,
