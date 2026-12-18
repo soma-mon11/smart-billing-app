@@ -5,6 +5,7 @@ abstract final class AppRoutes {
   static const String products = '/products';
   static const String invoices = '/invoices';
   static const String settings = '/settings';
+  static const String businessProfile = '/settings/business-profile';
 
   // Authentication routes
   static const String auth = '/auth';

@@ -76,6 +76,6 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Business Profile'), findsOneWidget);
+    expect(find.text('Edit Business Profile'), findsOneWidget);
   });
 }

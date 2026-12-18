@@ -37,4 +37,26 @@ abstract final class AppValidators {
     }
     return null;
   }
+
+  static String? phone(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Phone number is required';
+    }
+    final digitsOnly = value.replaceAll(RegExp(r'[\s\-\(\)\+]'), '');
+    if (digitsOnly.length < 7 || !RegExp(r'^\d+$').hasMatch(digitsOnly)) {
+      return 'Enter a valid phone number';
+    }
+    return null;
+  }
+
+  static String? percentage(String? value, {String fieldName = 'Rate'}) {
+    if (value == null || value.trim().isEmpty) {
+      return '$fieldName is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 0 || parsed > 100) {
+      return '$fieldName must be between 0 and 100';
+    }
+    return null;
+  }
 }
