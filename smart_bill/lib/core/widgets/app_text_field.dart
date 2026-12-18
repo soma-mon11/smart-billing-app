@@ -8,8 +8,12 @@ class AppTextField extends StatelessWidget {
     this.hintText,
     this.validator,
     this.keyboardType,
+    this.textInputAction,
+    this.onFieldSubmitted,
     this.obscureText = false,
+    this.enabled = true,
     this.prefixIcon,
+    this.suffixIcon,
     this.maxLines = 1,
     super.key,
   });
@@ -19,8 +23,12 @@ class AppTextField extends StatelessWidget {
   final String? hintText;
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final void Function(String)? onFieldSubmitted;
   final bool obscureText;
+  final bool enabled;
   final Widget? prefixIcon;
+  final Widget? suffixIcon;
   final int maxLines;
 
   @override
@@ -29,12 +37,16 @@ class AppTextField extends StatelessWidget {
       controller: controller,
       validator: validator,
       keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onFieldSubmitted,
       obscureText: obscureText,
+      enabled: enabled,
       maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
         prefixIcon: prefixIcon,
+        suffixIcon: suffixIcon,
       ),
     );
   }
