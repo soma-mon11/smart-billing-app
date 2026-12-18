@@ -4,7 +4,7 @@ import '../domain/invoice_exception.dart';
 import '../domain/invoice_repository.dart';
 
 /// Local in-memory implementation of [InvoiceRepository].
-/// Issued invoices are immutable and never silently modified.
+/// Issued invoice snapshots and totals are never silently modified.
 class InMemoryInvoiceRepository implements InvoiceRepository {
   InMemoryInvoiceRepository({
     InvoiceCalculationService calculationService =
@@ -14,6 +14,7 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
   final InvoiceCalculationService _calculationService;
   final List<Invoice> _invoices = [];
   int _sequence = 1001;
+  int _paymentSequence = 1;
 
   @override
   Future<List<Invoice>> getInvoices() async {
@@ -98,5 +99,72 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
 
     _invoices.insert(0, invoice);
     return invoice;
+  }
+
+  @override
+  Future<Invoice> recordPayment({
+    required String invoiceId,
+    required int amountCents,
+    required String method,
+    String? note,
+  }) async {
+    final index = _invoices.indexWhere((inv) => inv.id == invoiceId);
+    if (index == -1) {
+      throw const InvoiceException('Invoice not found.');
+    }
+
+    final current = _invoices[index];
+    if (amountCents <= 0) {
+      throw const InvoiceException('Payment amount must be greater than zero.');
+    }
+    if (amountCents > current.balanceDueCents) {
+      throw const InvoiceException(
+        'Payment amount cannot exceed the remaining balance due.',
+      );
+    }
+
+    final newAmountPaid = current.amountPaidCents + amountCents;
+    final totals = _calculationService.calculateTotals(
+      items: current.items,
+      discountCents: current.discountCents,
+      taxEnabled: current.taxEnabled,
+      taxRateBasisPoints: current.taxRateBasisPoints,
+      amountPaidCents: newAmountPaid,
+    );
+
+    final nextStatus = totals.balanceDueCents == 0
+        ? InvoicePaymentStatus.paid
+        : InvoicePaymentStatus.partiallyPaid;
+
+    final payment = InvoicePaymentRecord(
+      id: 'pay_${_paymentSequence++}',
+      amountCents: amountCents,
+      paidAt: DateTime.now(),
+      method: method.trim().isEmpty ? 'Cash' : method.trim(),
+      note: note?.trim().isEmpty ?? true ? null : note!.trim(),
+    );
+
+    final updated = Invoice(
+      id: current.id,
+      invoiceNumber: current.invoiceNumber,
+      customerId: current.customerId,
+      customerNameSnapshot: current.customerNameSnapshot,
+      invoiceDate: current.invoiceDate,
+      dueDate: current.dueDate,
+      items: current.items,
+      subtotalCents: current.subtotalCents,
+      discountCents: current.discountCents,
+      taxEnabled: current.taxEnabled,
+      taxRateBasisPoints: current.taxRateBasisPoints,
+      taxCents: current.taxCents,
+      grandTotalCents: current.grandTotalCents,
+      amountPaidCents: totals.amountPaidCents,
+      balanceDueCents: totals.balanceDueCents,
+      paymentStatus: nextStatus,
+      payments: [payment, ...current.payments],
+    );
+
+    _invoices[index] = updated;
+    return updated;
   }
 }

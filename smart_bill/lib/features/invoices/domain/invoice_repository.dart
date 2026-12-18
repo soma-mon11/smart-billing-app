@@ -19,4 +19,11 @@ abstract interface class InvoiceRepository {
     required bool taxEnabled,
     required int taxRateBasisPoints,
   });
+
+  Future<Invoice> recordPayment({
+    required String invoiceId,
+    required int amountCents,
+    required String method,
+    String? note,
+  });
 }

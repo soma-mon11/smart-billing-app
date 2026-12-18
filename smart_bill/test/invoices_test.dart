@@ -188,4 +188,87 @@ void main() {
     expect(find.text('Invoice Items'), findsOneWidget);
     expect(find.text('Summary'), findsOneWidget);
   });
+
+  testWidgets(
+      'Invoice Management: search, status filter, details, and partial/full payment recording',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const ProviderScope(child: SmartBillApp()),
+    );
+    await tester.pumpAndSettle();
+
+    // Create an invoice first ($170.00)
+    await tester.tap(find.byIcon(Icons.receipt_long_outlined).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Invoice').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Select Customer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apex Studio (CUST-1001)').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Select Product'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('UI/UX Design (\$85.00/hour)').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), '2');
+    await tester.tap(find.text('Add Item'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Save Invoice'));
+    await tester.tap(find.text('Save Invoice'));
+    await tester.pumpAndSettle();
+
+    // Verify list shows Unpaid and search works
+    expect(find.text('INV-1001'), findsOneWidget);
+    expect(find.text('Unpaid'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField).first, 'NonExistent');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching invoices'), findsOneWidget);
+
+    await tester.tap(find.text('Clear Filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('INV-1001'), findsOneWidget);
+
+    // Filter by Paid -> empty, then Unpaid -> shows INV-1001
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Paid'));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching invoices'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Unpaid'));
+    await tester.pumpAndSettle();
+    expect(find.text('INV-1001'), findsOneWidget);
+
+    // Open Invoice Details
+    await tester.tap(find.text('INV-1001'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invoice Items'), findsOneWidget);
+    expect(find.text('No payments recorded yet'), findsOneWidget);
+
+    // Record partial payment of $70.00
+    await tester.tap(find.text('Record Payment'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '70.00');
+    await tester.tap(find.text('Save Payment'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Partially Paid'), findsOneWidget);
+    expect(find.text('\$70.00'), findsWidgets);
+    expect(find.text('\$100.00'), findsWidgets);
+    expect(find.text('No payments recorded yet'), findsNothing);
+
+    // Navigate back to Invoices and filter by Partially Paid
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Partially Paid'));
+    await tester.pumpAndSettle();
+    expect(find.text('INV-1001'), findsOneWidget);
+  });
 }

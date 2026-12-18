@@ -6,6 +6,23 @@ enum InvoicePaymentStatus {
   overdue,
 }
 
+/// Immutable payment entry recorded against an invoice.
+class InvoicePaymentRecord {
+  const InvoicePaymentRecord({
+    required this.id,
+    required this.amountCents,
+    required this.paidAt,
+    required this.method,
+    this.note,
+  });
+
+  final String id;
+  final int amountCents;
+  final DateTime paidAt;
+  final String method;
+  final String? note;
+}
+
 /// Immutable line item snapshot stored on an invoice.
 class InvoiceItem {
   const InvoiceItem({
@@ -63,7 +80,9 @@ class Invoice {
     required this.amountPaidCents,
     required this.balanceDueCents,
     required this.paymentStatus,
-  }) : items = List<InvoiceItem>.unmodifiable(items);
+    List<InvoicePaymentRecord> payments = const [],
+  })  : items = List<InvoiceItem>.unmodifiable(items),
+        payments = List<InvoicePaymentRecord>.unmodifiable(payments);
 
   final String id;
   final String invoiceNumber;
@@ -81,4 +100,5 @@ class Invoice {
   final int amountPaidCents;
   final int balanceDueCents;
   final InvoicePaymentStatus paymentStatus;
+  final List<InvoicePaymentRecord> payments;
 }

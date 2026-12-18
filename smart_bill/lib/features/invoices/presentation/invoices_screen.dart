@@ -19,22 +19,58 @@ import '../domain/invoice.dart';
 import 'invoice_creation_controller.dart';
 import 'invoices_controller.dart';
 
-/// Invoices listing screen with Create Invoice action and responsive view.
-class InvoicesScreen extends ConsumerWidget {
+/// Invoices listing screen with search, status/date filters, and details navigation.
+class InvoicesScreen extends ConsumerStatefulWidget {
   const InvoicesScreen({super.key});
 
-  void _openCreateInvoice(BuildContext context, WidgetRef ref) {
+  @override
+  ConsumerState<InvoicesScreen> createState() => _InvoicesScreenState();
+}
+
+class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _openCreateInvoice() {
     ref.read(invoicesControllerProvider.notifier).clearMessages();
     ref.read(invoiceCreationControllerProvider.notifier).resetDraft();
     context.go(AppRoutes.invoiceNew);
   }
 
+  void _openDetails(Invoice invoice) {
+    ref.read(invoicesControllerProvider.notifier).clearMessages();
+    context.go(AppRoutes.invoiceDetail(invoice.id));
+  }
+
+  Future<void> _pickDateFilter(DateTime? current) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      ref.read(invoicesControllerProvider.notifier).setDateFilter(picked);
+    }
+  }
+
+  void _clearAllFilters() {
+    _searchController.clear();
+    ref.read(invoicesControllerProvider.notifier).clearFilters();
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final state = ref.watch(invoicesControllerProvider);
     final currencySymbol = ref.watch(
       businessProfileControllerProvider.select((s) => s.profile.currency.symbol),
     );
+    final filtered = state.filteredInvoices;
 
     return AppScaffold(
       title: 'Invoices',
@@ -44,7 +80,7 @@ class InvoicesScreen extends ConsumerWidget {
           child: AppButton(
             label: 'New Invoice',
             icon: Icons.add,
-            onPressed: () => _openCreateInvoice(context, ref),
+            onPressed: _openCreateInvoice,
           ),
         ),
       ],
@@ -59,35 +95,154 @@ class InvoicesScreen extends ConsumerWidget {
                 )
               : Column(
                   children: [
-                    if (state.successMessage != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppConstants.spacingMd,
-                          AppConstants.spacingMd,
-                          AppConstants.spacingMd,
-                          0,
-                        ),
-                        child: AppMessageBanner.success(
-                          message: state.successMessage!,
-                          onDismiss: () => ref
-                              .read(invoicesControllerProvider.notifier)
-                              .clearMessages(),
-                        ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppConstants.spacingMd,
+                        AppConstants.spacingMd,
+                        AppConstants.spacingMd,
+                        AppConstants.spacingSm,
                       ),
-                    Expanded(
-                      child: state.invoices.isEmpty
-                          ? AppEmptyState(
-                              icon: Icons.receipt_long_outlined,
-                              title: 'No invoices yet',
-                              subtitle:
-                                  'Create and manage customer invoices here.',
-                              action: AppButton(
-                                label: 'New Invoice',
-                                icon: Icons.add,
-                                onPressed: () =>
-                                    _openCreateInvoice(context, ref),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (state.successMessage != null) ...[
+                            AppMessageBanner.success(
+                              message: state.successMessage!,
+                              onDismiss: () => ref
+                                  .read(invoicesControllerProvider.notifier)
+                                  .clearMessages(),
+                            ),
+                            const SizedBox(height: AppConstants.spacingSm),
+                          ],
+                          if (state.errorMessage != null) ...[
+                            AppMessageBanner.error(
+                              message: state.errorMessage!,
+                              onDismiss: () => ref
+                                  .read(invoicesControllerProvider.notifier)
+                                  .clearMessages(),
+                            ),
+                            const SizedBox(height: AppConstants.spacingSm),
+                          ],
+                          TextField(
+                            controller: _searchController,
+                            onChanged: (value) => ref
+                                .read(invoicesControllerProvider.notifier)
+                                .setSearchQuery(value),
+                            decoration: InputDecoration(
+                              hintText:
+                                  'Search by invoice number or customer...',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: state.searchQuery.isNotEmpty
+                                  ? IconButton(
+                                      tooltip: 'Clear search',
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        ref
+                                            .read(
+                                              invoicesControllerProvider
+                                                  .notifier,
+                                            )
+                                            .setSearchQuery('');
+                                      },
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(height: AppConstants.spacingSm),
+                          Wrap(
+                            spacing: AppConstants.spacingSm,
+                            runSpacing: AppConstants.spacingXs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _StatusFilterChip(
+                                label: 'All',
+                                selected: state.statusFilter == null,
+                                onSelected: () => ref
+                                    .read(invoicesControllerProvider.notifier)
+                                    .setStatusFilter(null),
                               ),
-                            )
+                              _StatusFilterChip(
+                                label: 'Paid',
+                                selected: state.statusFilter ==
+                                    InvoicePaymentStatus.paid,
+                                onSelected: () => ref
+                                    .read(invoicesControllerProvider.notifier)
+                                    .setStatusFilter(InvoicePaymentStatus.paid),
+                              ),
+                              _StatusFilterChip(
+                                label: 'Unpaid',
+                                selected: state.statusFilter ==
+                                    InvoicePaymentStatus.unpaid,
+                                onSelected: () => ref
+                                    .read(invoicesControllerProvider.notifier)
+                                    .setStatusFilter(
+                                      InvoicePaymentStatus.unpaid,
+                                    ),
+                              ),
+                              _StatusFilterChip(
+                                label: 'Partially Paid',
+                                selected: state.statusFilter ==
+                                    InvoicePaymentStatus.partiallyPaid,
+                                onSelected: () => ref
+                                    .read(invoicesControllerProvider.notifier)
+                                    .setStatusFilter(
+                                      InvoicePaymentStatus.partiallyPaid,
+                                    ),
+                              ),
+                              InputChip(
+                                avatar: const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  state.dateFilter != null
+                                      ? AppFormatters.shortDate(
+                                          state.dateFilter!,
+                                        )
+                                      : 'Filter Date',
+                                ),
+                                selected: state.dateFilter != null,
+                                onPressed: () =>
+                                    _pickDateFilter(state.dateFilter),
+                                onDeleted: state.dateFilter != null
+                                    ? () => ref
+                                        .read(
+                                          invoicesControllerProvider.notifier,
+                                        )
+                                        .setDateFilter(null)
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? state.invoices.isEmpty
+                              ? AppEmptyState(
+                                  icon: Icons.receipt_long_outlined,
+                                  title: 'No invoices yet',
+                                  subtitle:
+                                      'Create and manage customer invoices here.',
+                                  action: AppButton(
+                                    label: 'New Invoice',
+                                    icon: Icons.add,
+                                    onPressed: _openCreateInvoice,
+                                  ),
+                                )
+                              : AppEmptyState(
+                                  icon: Icons.filter_list_off_outlined,
+                                  title: 'No matching invoices',
+                                  subtitle:
+                                      'Try adjusting your search or filter criteria.',
+                                  action: AppButton(
+                                    label: 'Clear Filters',
+                                    isOutlined: true,
+                                    onPressed: _clearAllFilters,
+                                  ),
+                                )
                           : LayoutBuilder(
                               builder: (context, constraints) {
                                 final isWide = constraints.maxWidth >=
@@ -95,13 +250,15 @@ class InvoicesScreen extends ConsumerWidget {
 
                                 if (isWide) {
                                   return _InvoicesTable(
-                                    invoices: state.invoices,
+                                    invoices: filtered,
                                     currencySymbol: currencySymbol,
+                                    onOpenDetails: _openDetails,
                                   );
                                 }
                                 return _InvoicesCardList(
-                                  invoices: state.invoices,
+                                  invoices: filtered,
                                   currencySymbol: currencySymbol,
+                                  onOpenDetails: _openDetails,
                                 );
                               },
                             ),
@@ -112,14 +269,37 @@ class InvoicesScreen extends ConsumerWidget {
   }
 }
 
+class _StatusFilterChip extends StatelessWidget {
+  const _StatusFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(),
+    );
+  }
+}
+
 class _InvoicesCardList extends StatelessWidget {
   const _InvoicesCardList({
     required this.invoices,
     required this.currencySymbol,
+    required this.onOpenDetails,
   });
 
   final List<Invoice> invoices;
   final String currencySymbol;
+  final void Function(Invoice) onOpenDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +313,7 @@ class _InvoicesCardList extends StatelessWidget {
       itemBuilder: (context, index) {
         final invoice = invoices[index];
         return AppCard(
+          onTap: () => onOpenDetails(invoice),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -147,7 +328,7 @@ class _InvoicesCardList extends StatelessWidget {
                       ),
                     ),
                   ),
-                  _statusBadge(invoice.paymentStatus),
+                  invoiceStatusBadge(invoice.paymentStatus),
                 ],
               ),
               const SizedBox(height: AppConstants.spacingXs),
@@ -155,6 +336,7 @@ class _InvoicesCardList extends StatelessWidget {
                 invoice.customerNameSnapshot,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const SizedBox(height: 2),
@@ -165,20 +347,29 @@ class _InvoicesCardList extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppConstants.spacingSm),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                spacing: AppConstants.spacingMd,
+                runSpacing: 4,
                 children: [
                   Text(
                     'Total: ${AppFormatters.currencyFromCents(invoice.grandTotalCents, symbol: currencySymbol)}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   Text(
-                    'Due: ${AppFormatters.currencyFromCents(invoice.balanceDueCents, symbol: currencySymbol)}',
+                    'Paid: ${AppFormatters.currencyFromCents(invoice.amountPaidCents, symbol: currencySymbol)}',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    'Balance: ${AppFormatters.currencyFromCents(invoice.balanceDueCents, symbol: currencySymbol)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -195,10 +386,12 @@ class _InvoicesTable extends StatelessWidget {
   const _InvoicesTable({
     required this.invoices,
     required this.currencySymbol,
+    required this.onOpenDetails,
   });
 
   final List<Invoice> invoices;
   final String currencySymbol;
+  final void Function(Invoice) onOpenDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +408,7 @@ class _InvoicesTable extends StatelessWidget {
                   minWidth: constraints.maxWidth - (AppConstants.spacingMd * 2),
                 ),
                 child: DataTable(
-                  columnSpacing: 24,
+                  columnSpacing: 20,
                   horizontalMargin: 16,
                   columns: const [
                     DataColumn(label: Text('Invoice #')),
@@ -223,6 +416,7 @@ class _InvoicesTable extends StatelessWidget {
                     DataColumn(label: Text('Date')),
                     DataColumn(label: Text('Due Date')),
                     DataColumn(label: Text('Total')),
+                    DataColumn(label: Text('Paid')),
                     DataColumn(label: Text('Balance Due')),
                     DataColumn(label: Text('Status')),
                   ],
@@ -232,10 +426,17 @@ class _InvoicesTable extends StatelessWidget {
                         DataCell(
                           Text(
                             invoice.invoiceNumber,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
                           ),
+                          onTap: () => onOpenDetails(invoice),
                         ),
-                        DataCell(Text(invoice.customerNameSnapshot)),
+                        DataCell(
+                          Text(invoice.customerNameSnapshot),
+                          onTap: () => onOpenDetails(invoice),
+                        ),
                         DataCell(
                           Text(AppFormatters.shortDate(invoice.invoiceDate)),
                         ),
@@ -253,12 +454,21 @@ class _InvoicesTable extends StatelessWidget {
                         DataCell(
                           Text(
                             AppFormatters.currencyFromCents(
-                              invoice.balanceDueCents,
+                              invoice.amountPaidCents,
                               symbol: currencySymbol,
                             ),
                           ),
                         ),
-                        DataCell(_statusBadge(invoice.paymentStatus)),
+                        DataCell(
+                          Text(
+                            AppFormatters.currencyFromCents(
+                              invoice.balanceDueCents,
+                              symbol: currencySymbol,
+                            ),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        DataCell(invoiceStatusBadge(invoice.paymentStatus)),
                       ],
                     );
                   }).toList(),
@@ -272,13 +482,15 @@ class _InvoicesTable extends StatelessWidget {
   }
 }
 
-Widget _statusBadge(InvoicePaymentStatus status) {
+/// Shared status badge mapper for [InvoicePaymentStatus].
+Widget invoiceStatusBadge(InvoicePaymentStatus status) {
   switch (status) {
     case InvoicePaymentStatus.paid:
       return AppStatusBadge.paid();
     case InvoicePaymentStatus.unpaid:
-    case InvoicePaymentStatus.partiallyPaid:
       return AppStatusBadge.unpaid();
+    case InvoicePaymentStatus.partiallyPaid:
+      return AppStatusBadge.partiallyPaid();
     case InvoicePaymentStatus.overdue:
       return AppStatusBadge.overdue();
   }

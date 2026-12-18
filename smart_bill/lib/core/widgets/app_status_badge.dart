@@ -23,6 +23,12 @@ class AppStatusBadge extends StatelessWidget {
         backgroundColor: AppColors.warningSoft,
       );
 
+  factory AppStatusBadge.partiallyPaid() => AppStatusBadge(
+        label: 'Partially Paid',
+        color: AppColors.info,
+        backgroundColor: AppColors.info.withValues(alpha: 0.12),
+      );
+
   factory AppStatusBadge.overdue() => const AppStatusBadge(
         label: 'Overdue',
         color: AppColors.error,

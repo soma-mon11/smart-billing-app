@@ -12,6 +12,7 @@ abstract final class AppRoutes {
   static String productEdit(String id) => '/products/$id/edit';
   static const String invoices = '/invoices';
   static const String invoiceNew = '/invoices/new';
+  static String invoiceDetail(String id) => '/invoices/$id';
   static const String settings = '/settings';
   static const String businessProfile = '/settings/business-profile';
 
