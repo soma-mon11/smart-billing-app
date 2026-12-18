@@ -6,6 +6,8 @@ import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/business/presentation/business_profile_screen.dart';
+import '../../features/customers/presentation/customer_details_screen.dart';
+import '../../features/customers/presentation/customer_form_screen.dart';
 import '../../features/customers/presentation/customers_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/invoices/presentation/invoices_screen.dart';
@@ -39,6 +41,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.customers,
                 name: 'customers',
                 builder: (context, state) => const CustomersScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    name: 'customerNew',
+                    builder: (context, state) => const CustomerFormScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    name: 'customerDetail',
+                    builder: (context, state) {
+                      final id = state.pathParameters['id']!;
+                      return CustomerDetailsScreen(customerId: id);
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        name: 'customerEdit',
+                        builder: (context, state) {
+                          final id = state.pathParameters['id']!;
+                          return CustomerFormScreen(customerId: id);
+                        },
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

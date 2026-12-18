@@ -64,7 +64,7 @@ void main() {
 
     await tester.tap(find.text('Customers'));
     await tester.pumpAndSettle();
-    expect(find.text('No customers yet'), findsOneWidget);
+    expect(find.text('Apex Studio'), findsOneWidget);
 
     await tester.tap(find.text('Products'));
     await tester.pumpAndSettle();

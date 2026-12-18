@@ -2,6 +2,10 @@
 abstract final class AppRoutes {
   static const String dashboard = '/';
   static const String customers = '/customers';
+  static const String customerNew = '/customers/new';
+  static String customerDetail(String id) => '/customers/$id';
+  static String customerEdit(String id) => '/customers/$id/edit';
+
   static const String products = '/products';
   static const String invoices = '/invoices';
   static const String settings = '/settings';
