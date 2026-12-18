@@ -10,6 +10,7 @@ import '../../features/customers/presentation/customer_details_screen.dart';
 import '../../features/customers/presentation/customer_form_screen.dart';
 import '../../features/customers/presentation/customers_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/invoices/presentation/create_invoice_screen.dart';
 import '../../features/invoices/presentation/invoices_screen.dart';
 import '../../features/products/presentation/product_details_screen.dart';
 import '../../features/products/presentation/product_form_screen.dart';
@@ -111,6 +112,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.invoices,
                 name: 'invoices',
                 builder: (context, state) => const InvoicesScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    name: 'invoiceNew',
+                    builder: (context, state) => const CreateInvoiceScreen(),
+                  ),
+                ],
               ),
             ],
           ),
