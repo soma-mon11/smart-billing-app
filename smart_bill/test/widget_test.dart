@@ -68,7 +68,7 @@ void main() {
 
     await tester.tap(find.text('Products'));
     await tester.pumpAndSettle();
-    expect(find.text('No products yet'), findsOneWidget);
+    expect(find.text('UI/UX Design'), findsOneWidget);
 
     await tester.tap(find.text('Invoices'));
     await tester.pumpAndSettle();

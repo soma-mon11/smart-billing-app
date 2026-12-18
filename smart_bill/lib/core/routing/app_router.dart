@@ -11,6 +11,8 @@ import '../../features/customers/presentation/customer_form_screen.dart';
 import '../../features/customers/presentation/customers_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/invoices/presentation/invoices_screen.dart';
+import '../../features/products/presentation/product_details_screen.dart';
+import '../../features/products/presentation/product_form_screen.dart';
 import '../../features/products/presentation/products_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../widgets/app_navigation_shell.dart';
@@ -75,6 +77,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.products,
                 name: 'products',
                 builder: (context, state) => const ProductsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    name: 'productNew',
+                    builder: (context, state) => const ProductFormScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    name: 'productDetail',
+                    builder: (context, state) {
+                      final id = state.pathParameters['id']!;
+                      return ProductDetailsScreen(productId: id);
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        name: 'productEdit',
+                        builder: (context, state) {
+                          final id = state.pathParameters['id']!;
+                          return ProductFormScreen(productId: id);
+                        },
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

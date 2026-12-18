@@ -59,4 +59,18 @@ abstract final class AppValidators {
     }
     return null;
   }
+
+  static String? nonNegativePrice(String? value, {String fieldName = 'Price'}) {
+    if (value == null || value.trim().isEmpty) {
+      return '$fieldName is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null) {
+      return 'Enter a valid number';
+    }
+    if (parsed < 0) {
+      return '$fieldName cannot be negative';
+    }
+    return null;
+  }
 }
