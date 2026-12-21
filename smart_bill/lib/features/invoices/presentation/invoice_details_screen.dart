@@ -11,6 +11,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_message_banner.dart';
 import '../../../core/widgets/app_scaffold.dart';
+import '../../../shared/widgets/loading_indicator.dart';
 import '../../business/presentation/business_profile_controller.dart';
 import '../domain/invoice.dart';
 import 'invoices_controller.dart';
@@ -50,13 +51,79 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         );
   }
 
-  void _viewPdf(Invoice invoice) {
+  void _viewPdf(Invoice invoice, String businessName, String currencySymbol) {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('PDF Preview · ${invoice.invoiceNumber}'),
-        content: const Text(
-          'PDF generation and export will be connected in the PDF Export module.',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                businessName,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: AppConstants.spacingXs),
+              Text('Bill To: ${invoice.customerNameSnapshot}'),
+              Text(
+                'Issued: ${AppFormatters.shortDate(invoice.invoiceDate)} · Due: ${AppFormatters.shortDate(invoice.dueDate)}',
+              ),
+              const Divider(height: AppConstants.spacingLg),
+              ...invoice.items.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${item.productNameSnapshot} (${item.quantity} × ${AppFormatters.currencyFromCents(item.unitPriceCentsSnapshot, symbol: currencySymbol)})',
+                        ),
+                      ),
+                      const SizedBox(width: AppConstants.spacingSm),
+                      Text(
+                        AppFormatters.currencyFromCents(
+                          item.itemTotalCents,
+                          symbol: currencySymbol,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: AppConstants.spacingLg),
+              _AmountRow(
+                label: 'Grand Total',
+                value: AppFormatters.currencyFromCents(
+                  invoice.grandTotalCents,
+                  symbol: currencySymbol,
+                ),
+                isBold: true,
+              ),
+              const SizedBox(height: 4),
+              _AmountRow(
+                label: 'Amount Paid',
+                value: AppFormatters.currencyFromCents(
+                  invoice.amountPaidCents,
+                  symbol: currencySymbol,
+                ),
+              ),
+              const SizedBox(height: 4),
+              _AmountRow(
+                label: 'Balance Due',
+                value: AppFormatters.currencyFromCents(
+                  invoice.balanceDueCents,
+                  symbol: currencySymbol,
+                ),
+                isBold: true,
+                highlightColor: AppColors.primary,
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -82,15 +149,18 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final state = ref.watch(invoicesControllerProvider);
-    final currencySymbol = ref.watch(
-      businessProfileControllerProvider.select((s) => s.profile.currency.symbol),
+    final businessProfile = ref.watch(
+      businessProfileControllerProvider.select((s) => s.profile),
     );
+    final currencySymbol = businessProfile.currency.symbol;
     final invoice = state.findById(widget.invoiceId);
 
     return AppScaffold(
       title: invoice != null ? invoice.invoiceNumber : 'Invoice Details',
-      body: invoice == null
-          ? AppEmptyState(
+      body: state.isLoading && invoice == null
+          ? const LoadingIndicator(message: 'Loading invoice...')
+          : invoice == null
+              ? AppEmptyState(
               icon: Icons.receipt_long_outlined,
               title: 'Invoice not found',
               subtitle: 'This invoice could not be found.',
@@ -194,7 +264,11 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                               label: 'View PDF',
                               icon: Icons.picture_as_pdf_outlined,
                               isOutlined: true,
-                              onPressed: () => _viewPdf(invoice),
+                              onPressed: () => _viewPdf(
+                                invoice,
+                                businessProfile.businessName,
+                                currencySymbol,
+                              ),
                             ),
                             if (invoice.balanceDueCents > 0)
                               AppButton(

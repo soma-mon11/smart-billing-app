@@ -408,6 +408,7 @@ class _InvoicesTable extends StatelessWidget {
                   minWidth: constraints.maxWidth - (AppConstants.spacingMd * 2),
                 ),
                 child: DataTable(
+                  showCheckboxColumn: false,
                   columnSpacing: 20,
                   horizontalMargin: 16,
                   columns: const [
@@ -422,6 +423,7 @@ class _InvoicesTable extends StatelessWidget {
                   ],
                   rows: invoices.map((invoice) {
                     return DataRow(
+                      onSelectChanged: (_) => onOpenDetails(invoice),
                       cells: [
                         DataCell(
                           Text(
@@ -431,11 +433,9 @@ class _InvoicesTable extends StatelessWidget {
                               color: AppColors.primary,
                             ),
                           ),
-                          onTap: () => onOpenDetails(invoice),
                         ),
                         DataCell(
                           Text(invoice.customerNameSnapshot),
-                          onTap: () => onOpenDetails(invoice),
                         ),
                         DataCell(
                           Text(AppFormatters.shortDate(invoice.invoiceDate)),

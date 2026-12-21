@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:smart_bill/app.dart';
 import 'package:smart_bill/core/utils/formatters.dart';
+import 'package:smart_bill/features/invoices/data/in_memory_invoice_repository.dart';
 import 'package:smart_bill/features/invoices/domain/invoice.dart';
 import 'package:smart_bill/features/invoices/domain/invoice_calculation_service.dart';
 import 'package:smart_bill/features/invoices/domain/invoice_exception.dart';
+import 'package:smart_bill/features/invoices/presentation/invoices_controller.dart';
 
 void main() {
   group('InvoiceCalculationService', () {
@@ -270,5 +272,187 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Partially Paid'));
     await tester.pumpAndSettle();
     expect(find.text('INV-1001'), findsOneWidget);
+
+    // Search by customer name and by invoice number
+    await tester.enterText(find.byType(TextField).first, 'Apex');
+    await tester.pumpAndSettle();
+    expect(find.text('INV-1001'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'INV-1001');
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(DataTable),
+        matching: find.text('INV-1001'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+
+    // Re-open details, preview PDF, and record remaining $100.00 -> Paid
+    await tester.tap(find.text('INV-1001'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('View PDF'));
+    await tester.pumpAndSettle();
+    expect(find.text('PDF Preview · INV-1001'), findsOneWidget);
+    expect(find.text('Bill To: Apex Studio'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Record Payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Payment'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Paid'), findsOneWidget);
+    expect(find.text('Record Payment'), findsNothing);
+    expect(find.text('\$0.00'), findsWidgets);
+
+    // Back to Invoices -> Paid filter shows INV-1001
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Paid'));
+    await tester.pumpAndSettle();
+    expect(find.text('INV-1001'), findsOneWidget);
+  });
+
+  testWidgets('Invoices list renders mobile card layout without overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const ProviderScope(child: SmartBillApp()),
+    );
+    await tester.pumpAndSettle();
+
+    // Create an invoice on mobile
+    await tester.tap(find.text('Invoices'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Invoice').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Select Customer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apex Studio (CUST-1001)').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Select Product'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('UI/UX Design (\$85.00/hour)').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Item'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Save Invoice'));
+    await tester.tap(find.text('Save Invoice'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DataTable), findsNothing);
+    expect(find.text('INV-1001'), findsOneWidget);
+    expect(find.text('Apex Studio'), findsOneWidget);
+    expect(find.text('Total: \$85.00'), findsOneWidget);
+    expect(find.text('Balance: \$85.00'), findsOneWidget);
+  });
+
+  group('Invoice Management repository & filter logic', () {
+    test('recordPayment validates amount and missing invoice', () async {
+      final repo = InMemoryInvoiceRepository();
+      final created = await repo.createInvoice(
+        customerId: 'CUST-1',
+        customerNameSnapshot: 'Acme Corp',
+        invoiceDate: DateTime(2026, 12, 1),
+        dueDate: DateTime(2026, 12, 15),
+        items: const [
+          InvoiceItem(
+            productId: 'p1',
+            productNameSnapshot: 'Consulting',
+            unitSnapshot: 'hour',
+            unitPriceCentsSnapshot: 10000,
+            quantity: 1,
+            itemTotalCents: 10000,
+          ),
+        ],
+        discountCents: 0,
+        taxEnabled: false,
+        taxRateBasisPoints: 0,
+      );
+
+      expect(
+        () => repo.recordPayment(
+          invoiceId: 'missing',
+          amountCents: 100,
+          method: 'Cash',
+        ),
+        throwsA(isA<InvoiceException>()),
+      );
+      expect(
+        () => repo.recordPayment(
+          invoiceId: created.id,
+          amountCents: 0,
+          method: 'Cash',
+        ),
+        throwsA(isA<InvoiceException>()),
+      );
+      expect(
+        () => repo.recordPayment(
+          invoiceId: created.id,
+          amountCents: 10001,
+          method: 'Cash',
+        ),
+        throwsA(isA<InvoiceException>()),
+      );
+    });
+
+    test('InvoicesState.filteredInvoices filters by date', () {
+      final inv1 = Invoice(
+        id: '1',
+        invoiceNumber: 'INV-1001',
+        customerId: 'c1',
+        customerNameSnapshot: 'Apex Studio',
+        invoiceDate: DateTime(2026, 12, 10),
+        dueDate: DateTime(2026, 12, 24),
+        items: const [],
+        subtotalCents: 1000,
+        discountCents: 0,
+        taxEnabled: false,
+        taxRateBasisPoints: 0,
+        taxCents: 0,
+        grandTotalCents: 1000,
+        amountPaidCents: 0,
+        balanceDueCents: 1000,
+        paymentStatus: InvoicePaymentStatus.unpaid,
+      );
+      final inv2 = Invoice(
+        id: '2',
+        invoiceNumber: 'INV-1002',
+        customerId: 'c2',
+        customerNameSnapshot: 'Northwind',
+        invoiceDate: DateTime(2026, 12, 18),
+        dueDate: DateTime(2026, 12, 30),
+        items: const [],
+        subtotalCents: 2000,
+        discountCents: 0,
+        taxEnabled: false,
+        taxRateBasisPoints: 0,
+        taxCents: 0,
+        grandTotalCents: 2000,
+        amountPaidCents: 2000,
+        balanceDueCents: 0,
+        paymentStatus: InvoicePaymentStatus.paid,
+      );
+
+      final state = InvoicesState(
+        invoices: [inv1, inv2],
+        dateFilter: DateTime(2026, 12, 18),
+      );
+
+      expect(state.filteredInvoices.map((e) => e.id).toList(), ['2']);
+    });
   });
 }
