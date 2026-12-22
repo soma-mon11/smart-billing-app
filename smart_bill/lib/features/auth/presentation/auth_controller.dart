@@ -1,13 +1,25 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/firebase_bootstrap.dart';
+import '../../../core/firebase/firestore_store.dart';
+import '../data/firebase_auth_repository.dart';
 import '../data/unconfigured_auth_repository.dart';
 import '../domain/auth_exception.dart';
 import '../domain/auth_repository.dart';
 import '../domain/auth_user.dart';
 
 /// Provides the active [AuthRepository] implementation.
-/// Swap this to FirebaseAuthRepository once Firebase is configured.
+/// Uses [FirebaseAuthRepository] when Firebase is initialized, otherwise
+/// falls back to [UnconfiguredAuthRepository].
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  if (FirebaseBootstrap.isInitialized) {
+    return FirebaseAuthRepository(
+      firebaseAuth: fb_auth.FirebaseAuth.instance,
+      store: CloudFirestoreStore(FirebaseFirestore.instance),
+    );
+  }
   return UnconfiguredAuthRepository();
 });
 
@@ -54,7 +66,9 @@ class AuthController extends Notifier<AuthState> {
   @override
   AuthState build() {
     final repo = ref.watch(authRepositoryProvider);
-    return AuthState(user: repo.currentUser);
+    final authStream = ref.watch(authStateChangesProvider);
+    final streamUser = authStream.asData?.value;
+    return AuthState(user: streamUser ?? repo.currentUser);
   }
 
   void clearMessages() {

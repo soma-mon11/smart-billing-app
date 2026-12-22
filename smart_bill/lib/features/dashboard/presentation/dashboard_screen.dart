@@ -132,7 +132,7 @@ class _MetricsGrid extends StatelessWidget {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: AppConstants.spacingMd,
             mainAxisSpacing: AppConstants.spacingMd,
-            mainAxisExtent: 120,
+            mainAxisExtent: width >= AppConstants.mobileBreakpoint ? 120 : 132,
           ),
           itemBuilder: (context, index) => cards[index],
         );
@@ -196,13 +196,18 @@ class _RecentInvoicesSection extends StatelessWidget {
               separatorBuilder: (_, __) => const Divider(),
               itemBuilder: (context, index) {
                 final invoice = invoices[index];
+                final isNarrow =
+                    MediaQuery.sizeOf(context).width < AppConstants.mobileBreakpoint;
                 return ListTile(
+                  onTap: () => context.go(AppRoutes.invoices),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: AppConstants.spacingMd,
                     vertical: AppConstants.spacingXs,
                   ),
                   title: Text(
                     '${invoice.invoiceNumber} · ${invoice.customerName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
@@ -214,20 +219,37 @@ class _RecentInvoicesSection extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        AppFormatters.currency(invoice.amount),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                  trailing: isNarrow
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              AppFormatters.currency(invoice.amount),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            _statusBadge(invoice.status),
+                          ],
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              AppFormatters.currency(invoice.amount),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: AppConstants.spacingMd),
+                            _statusBadge(invoice.status),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: AppConstants.spacingMd),
-                      _statusBadge(invoice.status),
-                    ],
-                  ),
                 );
               },
             ),

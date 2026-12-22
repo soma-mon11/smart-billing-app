@@ -13,10 +13,11 @@ import '../../../core/widgets/app_message_banner.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../shared/widgets/loading_indicator.dart';
 import '../../business/presentation/business_profile_controller.dart';
+import '../../payments/presentation/widgets/payment_form_dialog.dart';
+import '../../payments/presentation/widgets/payment_history_card.dart';
 import '../domain/invoice.dart';
 import 'invoices_controller.dart';
 import 'invoices_screen.dart';
-import 'widgets/record_payment_dialog.dart';
 
 /// Displays full invoice information, line items, totals, actions, and payment history.
 class InvoiceDetailsScreen extends ConsumerStatefulWidget {
@@ -40,6 +41,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
       context: context,
       balanceDueCents: invoice.balanceDueCents,
       currencySymbol: currencySymbol,
+      invoiceNumber: invoice.invoiceNumber,
     );
     if (input == null || !mounted) return;
 
@@ -47,92 +49,13 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
           invoiceId: invoice.id,
           amountCents: input.amountCents,
           method: input.method,
+          paidAt: input.paidAt,
           note: input.note,
         );
   }
 
-  void _viewPdf(Invoice invoice, String businessName, String currencySymbol) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('PDF Preview · ${invoice.invoiceNumber}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                businessName,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: AppConstants.spacingXs),
-              Text('Bill To: ${invoice.customerNameSnapshot}'),
-              Text(
-                'Issued: ${AppFormatters.shortDate(invoice.invoiceDate)} · Due: ${AppFormatters.shortDate(invoice.dueDate)}',
-              ),
-              const Divider(height: AppConstants.spacingLg),
-              ...invoice.items.map(
-                (item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${item.productNameSnapshot} (${item.quantity} × ${AppFormatters.currencyFromCents(item.unitPriceCentsSnapshot, symbol: currencySymbol)})',
-                        ),
-                      ),
-                      const SizedBox(width: AppConstants.spacingSm),
-                      Text(
-                        AppFormatters.currencyFromCents(
-                          item.itemTotalCents,
-                          symbol: currencySymbol,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const Divider(height: AppConstants.spacingLg),
-              _AmountRow(
-                label: 'Grand Total',
-                value: AppFormatters.currencyFromCents(
-                  invoice.grandTotalCents,
-                  symbol: currencySymbol,
-                ),
-                isBold: true,
-              ),
-              const SizedBox(height: 4),
-              _AmountRow(
-                label: 'Amount Paid',
-                value: AppFormatters.currencyFromCents(
-                  invoice.amountPaidCents,
-                  symbol: currencySymbol,
-                ),
-              ),
-              const SizedBox(height: 4),
-              _AmountRow(
-                label: 'Balance Due',
-                value: AppFormatters.currencyFromCents(
-                  invoice.balanceDueCents,
-                  symbol: currencySymbol,
-                ),
-                isBold: true,
-                highlightColor: AppColors.primary,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
+  void _viewPdf(Invoice invoice) {
+    context.go(AppRoutes.invoicePdf(invoice.id));
   }
 
   void _scrollToPaymentHistory() {
@@ -264,11 +187,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                               label: 'View PDF',
                               icon: Icons.picture_as_pdf_outlined,
                               isOutlined: true,
-                              onPressed: () => _viewPdf(
-                                invoice,
-                                businessProfile.businessName,
-                                currencySymbol,
-                              ),
+                              onPressed: () => _viewPdf(invoice),
                             ),
                             if (invoice.balanceDueCents > 0)
                               AppButton(
@@ -395,60 +314,10 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                     ),
                   ),
                   const SizedBox(height: AppConstants.spacingMd),
-                  AppCard(
+                  PaymentHistoryCard(
                     key: _paymentHistoryKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Payment History',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: AppConstants.spacingSm),
-                        const Divider(),
-                        if (invoice.payments.isEmpty)
-                          const AppEmptyState(
-                            icon: Icons.payments_outlined,
-                            title: 'No payments recorded yet',
-                            subtitle:
-                                'Use Record Payment above when the customer pays.',
-                          )
-                        else
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: invoice.payments.length,
-                            separatorBuilder: (_, __) => const Divider(),
-                            itemBuilder: (context, index) {
-                              final payment = invoice.payments[index];
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: const Icon(
-                                  Icons.check_circle_outline,
-                                  color: AppColors.success,
-                                ),
-                                title: Text(
-                                  '${AppFormatters.currencyFromCents(payment.amountCents, symbol: currencySymbol)} · ${payment.method}',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  payment.note != null
-                                      ? '${AppFormatters.shortDate(payment.paidAt)} · ${payment.note}'
-                                      : AppFormatters.shortDate(payment.paidAt),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                      ],
-                    ),
+                    payments: invoice.payments,
+                    currencySymbol: currencySymbol,
                   ),
                 ],
               ),

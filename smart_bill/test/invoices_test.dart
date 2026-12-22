@@ -267,7 +267,7 @@ void main() {
     expect(find.text('No payments recorded yet'), findsNothing);
 
     // Navigate back to Invoices and filter by Partially Paid
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Back').last);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Partially Paid'));
     await tester.pumpAndSettle();
@@ -291,15 +291,15 @@ void main() {
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
 
-    // Re-open details, preview PDF, and record remaining $100.00 -> Paid
+    // Re-open details, open PDF preview, and record remaining $100.00 -> Paid
     await tester.tap(find.text('INV-1001'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('View PDF'));
-    await tester.pumpAndSettle();
-    expect(find.text('PDF Preview · INV-1001'), findsOneWidget);
-    expect(find.text('Bill To: Apex Studio'), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('PDF · INV-1001'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Record Payment'));
@@ -312,7 +312,7 @@ void main() {
     expect(find.text('\$0.00'), findsWidgets);
 
     // Back to Invoices -> Paid filter shows INV-1001
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Back').last);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Paid'));
     await tester.pumpAndSettle();

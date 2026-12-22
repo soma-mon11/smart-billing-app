@@ -1,3 +1,4 @@
+import '../../payments/domain/payment_method.dart';
 import '../domain/invoice.dart';
 import '../domain/invoice_calculation_service.dart';
 import '../domain/invoice_exception.dart';
@@ -106,6 +107,7 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
     required String invoiceId,
     required int amountCents,
     required String method,
+    DateTime? paidAt,
     String? note,
   }) async {
     final index = _invoices.indexWhere((inv) => inv.id == invoiceId);
@@ -117,31 +119,46 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
     if (amountCents <= 0) {
       throw const InvoiceException('Payment amount must be greater than zero.');
     }
-    if (amountCents > current.balanceDueCents) {
+
+    final currentOutstandingCents =
+        _calculationService.calculateOutstandingBalanceCents(
+      grandTotalCents: current.grandTotalCents,
+      payments: current.payments,
+    );
+    if (amountCents > currentOutstandingCents) {
       throw const InvoiceException(
         'Payment amount cannot exceed the remaining balance due.',
       );
     }
 
-    final newAmountPaid = current.amountPaidCents + amountCents;
+    final effectivePaidAt = paidAt ?? DateTime.now();
+    final normalizedMethod = method.trim().isEmpty
+        ? PaymentMethod.cash.label
+        : method.trim();
+
+    final payment = InvoicePaymentRecord(
+      id: 'pay_${_paymentSequence++}',
+      invoiceId: current.id,
+      amountCents: amountCents,
+      paidAt: effectivePaidAt,
+      method: normalizedMethod,
+      note: note?.trim().isEmpty ?? true ? null : note!.trim(),
+    );
+
+    final updatedPayments = [payment, ...current.payments];
+    final totalPaidCents =
+        _calculationService.calculateTotalPaidCents(updatedPayments);
     final totals = _calculationService.calculateTotals(
       items: current.items,
       discountCents: current.discountCents,
       taxEnabled: current.taxEnabled,
       taxRateBasisPoints: current.taxRateBasisPoints,
-      amountPaidCents: newAmountPaid,
+      amountPaidCents: totalPaidCents,
     );
 
-    final nextStatus = totals.balanceDueCents == 0
-        ? InvoicePaymentStatus.paid
-        : InvoicePaymentStatus.partiallyPaid;
-
-    final payment = InvoicePaymentRecord(
-      id: 'pay_${_paymentSequence++}',
-      amountCents: amountCents,
-      paidAt: DateTime.now(),
-      method: method.trim().isEmpty ? 'Cash' : method.trim(),
-      note: note?.trim().isEmpty ?? true ? null : note!.trim(),
+    final nextStatus = _calculationService.determinePaymentStatus(
+      grandTotalCents: totals.grandTotalCents,
+      amountPaidCents: totals.amountPaidCents,
     );
 
     final updated = Invoice(
@@ -161,7 +178,7 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
       amountPaidCents: totals.amountPaidCents,
       balanceDueCents: totals.balanceDueCents,
       paymentStatus: nextStatus,
-      payments: [payment, ...current.payments],
+      payments: updatedPayments,
     );
 
     _invoices[index] = updated;

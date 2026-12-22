@@ -37,6 +37,15 @@ dependencies:
   flutter_riverpod: ^3.3.2
   go_router: ^17.2.3
   image_picker: ^1.2.2
+  pdf: ^3.12.0
+  printing: ^5.14.3
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
+
+dependency_overrides:
+  # image 4.8+ calls archive.decodeLazy which is unavailable on archive 4.0.x (Dart 3.9.2).
+  image: '>=4.0.0 <4.8.0'
 
 dev_dependencies:
   flutter_test:

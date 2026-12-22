@@ -1,9 +1,15 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/firebase_bootstrap.dart';
+import '../../../core/firebase/firestore_store.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../data/firestore_invoice_repository.dart';
 import '../data/in_memory_invoice_repository.dart';
 import '../domain/invoice.dart';
 import '../domain/invoice_calculation_service.dart';
 import '../domain/invoice_exception.dart';
+import '../domain/invoice_pdf_service.dart';
 import '../domain/invoice_repository.dart';
 
 /// Provides the pure [InvoiceCalculationService].
@@ -11,12 +17,25 @@ final invoiceCalculationServiceProvider = Provider<InvoiceCalculationService>(
   (ref) => const InvoiceCalculationService(),
 );
 
+/// Provides the [InvoicePdfService] for generating snapshot-based invoice PDFs.
+final invoicePdfServiceProvider = Provider<InvoicePdfService>(
+  (ref) => const InvoicePdfService(),
+);
+
 /// Provides the active [InvoiceRepository].
-/// Swap to FirestoreInvoiceRepository once Firebase is configured.
+/// Uses [FirestoreInvoiceRepository] when Firebase is initialized, otherwise
+/// falls back to [InMemoryInvoiceRepository].
 final invoiceRepositoryProvider = Provider<InvoiceRepository>((ref) {
-  return InMemoryInvoiceRepository(
-    calculationService: ref.watch(invoiceCalculationServiceProvider),
-  );
+  final calculationService = ref.watch(invoiceCalculationServiceProvider);
+  if (FirebaseBootstrap.isInitialized) {
+    final uid = ref.watch(authControllerProvider.select((s) => s.user?.uid));
+    return FirestoreInvoiceRepository(
+      store: CloudFirestoreStore(FirebaseFirestore.instance),
+      userId: uid,
+      calculationService: calculationService,
+    );
+  }
+  return InMemoryInvoiceRepository(calculationService: calculationService);
 });
 
 /// State for Invoices listing, search, filters, and payment recording.
@@ -113,6 +132,7 @@ class InvoicesState {
 class InvoicesController extends Notifier<InvoicesState> {
   @override
   InvoicesState build() {
+    ref.watch(invoiceRepositoryProvider);
     Future.microtask(loadInvoices);
     return const InvoicesState(isLoading: true);
   }
@@ -121,12 +141,14 @@ class InvoicesController extends Notifier<InvoicesState> {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final list = await ref.read(invoiceRepositoryProvider).getInvoices();
+      if (!ref.mounted) return;
       state = state.copyWith(
         invoices: list,
         isLoading: false,
         successMessage: successMessage,
       );
     } catch (_) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         errorMessage: 'Failed to load invoices.',
@@ -168,6 +190,7 @@ class InvoicesController extends Notifier<InvoicesState> {
     required String invoiceId,
     required int amountCents,
     required String method,
+    DateTime? paidAt,
     String? note,
   }) async {
     state = state.copyWith(
@@ -181,6 +204,7 @@ class InvoicesController extends Notifier<InvoicesState> {
         invoiceId: invoiceId,
         amountCents: amountCents,
         method: method,
+        paidAt: paidAt,
         note: note,
       );
       final list = await repo.getInvoices();

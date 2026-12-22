@@ -24,6 +24,7 @@ class AppScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: title != null
           ? AppBar(title: Text(title!), actions: actions)
           : null,

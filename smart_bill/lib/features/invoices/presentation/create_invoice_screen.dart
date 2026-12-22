@@ -511,79 +511,120 @@ class _InvoiceItemsCard extends StatelessWidget {
               separatorBuilder: (_, __) => const Divider(),
               itemBuilder: (context, index) {
                 final item = items[index];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppConstants.spacingSm,
+                final titleColumn = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.productNameSnapshot,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${AppFormatters.currencyFromCents(item.unitPriceCentsSnapshot, symbol: currencySymbol)} / ${item.unitSnapshot}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                );
+
+                final totalText = Text(
+                  AppFormatters.currencyFromCents(
+                    item.itemTotalCents,
+                    symbol: currencySymbol,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  textAlign: TextAlign.right,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                );
+
+                final decrementBtn = IconButton(
+                  tooltip: 'Decrease quantity',
+                  icon: const Icon(Icons.remove_circle_outline, size: 20),
+                  onPressed: enabled && item.quantity > 1
+                      ? () => onDecrementQty(index, item.quantity)
+                      : null,
+                );
+                final qtyText = Text(
+                  '${item.quantity}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                );
+                final incrementBtn = IconButton(
+                  tooltip: 'Increase quantity',
+                  icon: const Icon(Icons.add_circle_outline, size: 20),
+                  onPressed: enabled
+                      ? () => onIncrementQty(index, item.quantity)
+                      : null,
+                );
+                final deleteBtn = IconButton(
+                  tooltip: 'Remove item',
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: AppColors.error,
+                  ),
+                  onPressed: enabled ? () => onRemoveItem(index) : null,
+                );
+
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isWideRow = constraints.maxWidth >= 460;
+                    if (isWideRow) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppConstants.spacingSm,
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              item.productNameSnapshot,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${AppFormatters.currencyFromCents(item.unitPriceCentsSnapshot, symbol: currencySymbol)} / ${item.unitSnapshot}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
+                            Expanded(child: titleColumn),
+                            decrementBtn,
+                            qtyText,
+                            incrementBtn,
+                            const SizedBox(width: AppConstants.spacingSm),
+                            SizedBox(width: 84, child: totalText),
+                            deleteBtn,
                           ],
                         ),
+                      );
+                    }
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppConstants.spacingSm,
                       ),
-                      IconButton(
-                        tooltip: 'Decrease quantity',
-                        icon: const Icon(Icons.remove_circle_outline, size: 20),
-                        onPressed: enabled && item.quantity > 1
-                            ? () => onDecrementQty(index, item.quantity)
-                            : null,
-                      ),
-                      Text(
-                        '${item.quantity}',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Increase quantity',
-                        icon: const Icon(Icons.add_circle_outline, size: 20),
-                        onPressed: enabled
-                            ? () => onIncrementQty(index, item.quantity)
-                            : null,
-                      ),
-                      const SizedBox(width: AppConstants.spacingSm),
-                      SizedBox(
-                        width: 84,
-                        child: Text(
-                          AppFormatters.currencyFromCents(
-                            item.itemTotalCents,
-                            symbol: currencySymbol,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: titleColumn),
+                              const SizedBox(width: AppConstants.spacingSm),
+                              totalText,
+                            ],
                           ),
-                          textAlign: TextAlign.right,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                          const SizedBox(height: AppConstants.spacingXs),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              decrementBtn,
+                              qtyText,
+                              incrementBtn,
+                              const Spacer(),
+                              deleteBtn,
+                            ],
                           ),
-                        ),
+                        ],
                       ),
-                      IconButton(
-                        tooltip: 'Remove item',
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          size: 20,
-                          color: AppColors.error,
-                        ),
-                        onPressed: enabled ? () => onRemoveItem(index) : null,
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 );
               },
             ),

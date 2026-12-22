@@ -12,7 +12,9 @@ import '../../features/customers/presentation/customers_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/invoices/presentation/create_invoice_screen.dart';
 import '../../features/invoices/presentation/invoice_details_screen.dart';
+import '../../features/invoices/presentation/invoice_pdf_preview_screen.dart';
 import '../../features/invoices/presentation/invoices_screen.dart';
+import '../../features/payments/presentation/payments_screen.dart';
 import '../../features/products/presentation/product_details_screen.dart';
 import '../../features/products/presentation/product_form_screen.dart';
 import '../../features/products/presentation/products_screen.dart';
@@ -126,8 +128,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       final id = state.pathParameters['id']!;
                       return InvoiceDetailsScreen(invoiceId: id);
                     },
+                    routes: [
+                      GoRoute(
+                        path: 'pdf',
+                        name: 'invoicePdf',
+                        builder: (context, state) {
+                          final id = state.pathParameters['id']!;
+                          return InvoicePdfPreviewScreen(invoiceId: id);
+                        },
+                      ),
+                    ],
                   ),
                 ],
+              ),
+              GoRoute(
+                path: AppRoutes.payments,
+                name: 'payments',
+                builder: (context, state) => const PaymentsScreen(),
               ),
             ],
           ),

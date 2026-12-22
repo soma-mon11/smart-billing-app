@@ -1,12 +1,25 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/firebase_bootstrap.dart';
+import '../../../core/firebase/firestore_store.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../data/firestore_business_repository.dart';
 import '../data/in_memory_business_repository.dart';
 import '../domain/business_profile.dart';
 import '../domain/business_repository.dart';
 
 /// Provides the active [BusinessRepository].
-/// Swap to FirestoreBusinessRepository once Firebase is configured.
+/// Uses [FirestoreBusinessRepository] when Firebase is initialized, otherwise
+/// falls back to [InMemoryBusinessRepository].
 final businessRepositoryProvider = Provider<BusinessRepository>((ref) {
+  if (FirebaseBootstrap.isInitialized) {
+    final uid = ref.watch(authControllerProvider.select((s) => s.user?.uid));
+    return FirestoreBusinessRepository(
+      store: CloudFirestoreStore(FirebaseFirestore.instance),
+      userId: uid,
+    );
+  }
   return InMemoryBusinessRepository();
 });
 
@@ -50,6 +63,7 @@ class BusinessProfileState {
 class BusinessProfileController extends Notifier<BusinessProfileState> {
   @override
   BusinessProfileState build() {
+    ref.watch(businessRepositoryProvider);
     Future.microtask(loadProfile);
     return BusinessProfileState(
       profile: BusinessProfile.defaults(),

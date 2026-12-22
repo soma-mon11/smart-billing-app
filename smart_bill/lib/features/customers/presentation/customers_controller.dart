@@ -1,13 +1,26 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/firebase_bootstrap.dart';
+import '../../../core/firebase/firestore_store.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../data/firestore_customer_repository.dart';
 import '../data/in_memory_customer_repository.dart';
 import '../domain/customer.dart';
 import '../domain/customer_exception.dart';
 import '../domain/customer_repository.dart';
 
 /// Provides the active [CustomerRepository].
-/// Swap to FirestoreCustomerRepository once Firebase is configured.
+/// Uses [FirestoreCustomerRepository] when Firebase is initialized, otherwise
+/// falls back to [InMemoryCustomerRepository].
 final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
+  if (FirebaseBootstrap.isInitialized) {
+    final uid = ref.watch(authControllerProvider.select((s) => s.user?.uid));
+    return FirestoreCustomerRepository(
+      store: CloudFirestoreStore(FirebaseFirestore.instance),
+      userId: uid,
+    );
+  }
   return InMemoryCustomerRepository();
 });
 
@@ -73,6 +86,7 @@ class CustomersState {
 class CustomersController extends Notifier<CustomersState> {
   @override
   CustomersState build() {
+    ref.watch(customerRepositoryProvider);
     Future.microtask(loadCustomers);
     return const CustomersState(isLoading: true);
   }

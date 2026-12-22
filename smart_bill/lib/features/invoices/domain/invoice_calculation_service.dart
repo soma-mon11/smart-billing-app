@@ -116,4 +116,43 @@ class InvoiceCalculationService {
       balanceDueCents: balanceDueCents,
     );
   }
+
+  /// Calculates total paid minor currency units from recorded payment history.
+  int calculateTotalPaidCents(List<InvoicePaymentRecord> payments) {
+    var totalPaidCents = 0;
+    for (final payment in payments) {
+      if (payment.amountCents <= 0) {
+        throw const InvoiceException(
+          'Recorded payment amount must be greater than zero.',
+        );
+      }
+      totalPaidCents += payment.amountCents;
+    }
+    return totalPaidCents;
+  }
+
+  /// Calculates outstanding balance from grand total and recorded payments.
+  int calculateOutstandingBalanceCents({
+    required int grandTotalCents,
+    required List<InvoicePaymentRecord> payments,
+  }) {
+    final totalPaidCents = calculateTotalPaidCents(payments);
+    return totalPaidCents >= grandTotalCents
+        ? 0
+        : grandTotalCents - totalPaidCents;
+  }
+
+  /// Determines invoice payment status from grand total and paid amount.
+  InvoicePaymentStatus determinePaymentStatus({
+    required int grandTotalCents,
+    required int amountPaidCents,
+  }) {
+    if (amountPaidCents <= 0) {
+      return InvoicePaymentStatus.unpaid;
+    }
+    if (amountPaidCents >= grandTotalCents) {
+      return InvoicePaymentStatus.paid;
+    }
+    return InvoicePaymentStatus.partiallyPaid;
+  }
 }

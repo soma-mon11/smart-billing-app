@@ -10,6 +10,7 @@ enum InvoicePaymentStatus {
 class InvoicePaymentRecord {
   const InvoicePaymentRecord({
     required this.id,
+    required this.invoiceId,
     required this.amountCents,
     required this.paidAt,
     required this.method,
@@ -17,6 +18,7 @@ class InvoicePaymentRecord {
   });
 
   final String id;
+  final String invoiceId;
   final int amountCents;
   final DateTime paidAt;
   final String method;

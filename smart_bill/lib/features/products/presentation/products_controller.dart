@@ -1,13 +1,26 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/firebase_bootstrap.dart';
+import '../../../core/firebase/firestore_store.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../data/firestore_product_repository.dart';
 import '../data/in_memory_product_repository.dart';
 import '../domain/product.dart';
 import '../domain/product_exception.dart';
 import '../domain/product_repository.dart';
 
 /// Provides the active [ProductRepository].
-/// Swap to FirestoreProductRepository once Firebase is configured.
+/// Uses [FirestoreProductRepository] when Firebase is initialized, otherwise
+/// falls back to [InMemoryProductRepository].
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
+  if (FirebaseBootstrap.isInitialized) {
+    final uid = ref.watch(authControllerProvider.select((s) => s.user?.uid));
+    return FirestoreProductRepository(
+      store: CloudFirestoreStore(FirebaseFirestore.instance),
+      userId: uid,
+    );
+  }
   return InMemoryProductRepository();
 });
 
@@ -73,6 +86,7 @@ class ProductsState {
 class ProductsController extends Notifier<ProductsState> {
   @override
   ProductsState build() {
+    ref.watch(productRepositoryProvider);
     Future.microtask(loadProducts);
     return const ProductsState(isLoading: true);
   }

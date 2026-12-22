@@ -24,6 +24,7 @@ abstract interface class InvoiceRepository {
     required String invoiceId,
     required int amountCents,
     required String method,
+    DateTime? paidAt,
     String? note,
   });
 }

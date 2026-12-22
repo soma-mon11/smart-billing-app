@@ -75,6 +75,28 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     return AppScaffold(
       title: 'Invoices',
       actions: [
+        if (MediaQuery.sizeOf(context).width >= AppConstants.mobileBreakpoint)
+          Padding(
+            padding: const EdgeInsets.only(right: AppConstants.spacingSm),
+            child: AppButton(
+              label: 'Payments',
+              icon: Icons.payments_outlined,
+              isOutlined: true,
+              onPressed: () {
+                ref.read(invoicesControllerProvider.notifier).clearMessages();
+                context.go(AppRoutes.payments);
+              },
+            ),
+          )
+        else
+          IconButton(
+            tooltip: 'Payments',
+            icon: const Icon(Icons.payments_outlined),
+            onPressed: () {
+              ref.read(invoicesControllerProvider.notifier).clearMessages();
+              context.go(AppRoutes.payments);
+            },
+          ),
         Padding(
           padding: const EdgeInsets.only(right: AppConstants.spacingMd),
           child: AppButton(
