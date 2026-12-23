@@ -9,7 +9,7 @@ Future<void> main() async {
   await FirebaseBootstrap.initialize();
   runApp(
     const ProviderScope(
-      child: SmartBillApp(),
+      child: SmartBillApp(showSplash: true),
     ),
   );
 }
