@@ -112,17 +112,13 @@ class AppNavigationShell extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                    ),
-                    child: const Icon(
-                      Icons.receipt_outlined,
-                      color: Colors.white,
-                      size: 20,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    child: Image.asset(
+                      'assets/images/app_icon.png',
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.cover,
                     ),
                   ),
                   if (isDesktop) ...[

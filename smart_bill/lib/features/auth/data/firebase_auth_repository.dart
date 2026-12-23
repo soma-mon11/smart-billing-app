@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 
 import '../../../core/firebase/firestore_store.dart';
@@ -53,7 +55,8 @@ class FirebaseAuthRepository implements AuthRepository {
         throw const AuthException('Sign in failed. Please try again.');
       }
 
-      await _upsertUserProfile(user);
+      // Sync user profile in background so navigation after login is immediate.
+      unawaited(_upsertUserProfile(user).catchError((_) {}));
       return _mapUser(user)!;
     } on fb_auth.FirebaseAuthException catch (e) {
       throw AuthException(_friendlyAuthError(e), code: e.code);
@@ -78,19 +81,20 @@ class FirebaseAuthRepository implements AuthRepository {
 
       final trimmedName = fullName.trim();
       if (trimmedName.isNotEmpty) {
-        await user.updateDisplayName(trimmedName);
-        await user.reload();
+        unawaited(user.updateDisplayName(trimmedName).catchError((_) {}));
       }
 
-      final refreshed = _firebaseAuth.currentUser ?? user;
-      await _upsertUserProfile(refreshed, isNewUser: true, fullName: trimmedName);
-      await _ensureDefaultBusiness(refreshed.uid);
+      // Sync user & default business profile in background for instant navigation.
+      unawaited(
+        _upsertUserProfile(user, isNewUser: true, fullName: trimmedName)
+            .catchError((_) {}),
+      );
+      unawaited(_ensureDefaultBusiness(user.uid).catchError((_) {}));
 
       return AuthUser(
-        uid: refreshed.uid,
-        email: refreshed.email ?? email.trim(),
-        displayName:
-            trimmedName.isNotEmpty ? trimmedName : refreshed.displayName,
+        uid: user.uid,
+        email: user.email ?? email.trim(),
+        displayName: trimmedName.isNotEmpty ? trimmedName : user.displayName,
       );
     } on fb_auth.FirebaseAuthException catch (e) {
       throw AuthException(_friendlyAuthError(e), code: e.code);

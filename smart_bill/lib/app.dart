@@ -12,7 +12,7 @@ import 'core/widgets/app_splash_screen.dart';
 class SmartBillApp extends ConsumerStatefulWidget {
   const SmartBillApp({
     this.showSplash = false,
-    this.splashDuration = const Duration(milliseconds: 1600),
+    this.splashDuration = const Duration(milliseconds: 950),
     super.key,
   });
 
@@ -57,7 +57,7 @@ class _SmartBillAppState extends ConsumerState<SmartBillApp> {
       routerConfig: router,
       builder: (context, child) {
         return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
+          duration: const Duration(milliseconds: 250),
           child: _showingSplash
               ? const AppSplashScreen(key: ValueKey('splash'))
               : KeyedSubtree(

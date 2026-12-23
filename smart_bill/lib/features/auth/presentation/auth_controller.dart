@@ -66,9 +66,17 @@ class AuthController extends Notifier<AuthState> {
   @override
   AuthState build() {
     final repo = ref.watch(authRepositoryProvider);
-    final authStream = ref.watch(authStateChangesProvider);
-    final streamUser = authStream.asData?.value;
-    return AuthState(user: streamUser ?? repo.currentUser);
+    ref.listen<AsyncValue<AuthUser?>>(authStateChangesProvider, (_, next) {
+      next.whenData((user) {
+        if (state.user?.uid != user?.uid) {
+          state = state.copyWith(
+            user: user,
+            clearUser: user == null,
+          );
+        }
+      });
+    });
+    return AuthState(user: repo.currentUser);
   }
 
   void clearMessages() {

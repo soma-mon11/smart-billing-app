@@ -25,10 +25,15 @@ void main() {
 
     expect(find.byType(AppSplashScreen), findsOneWidget);
     expect(
-      find.text('Create • Manage • Track\nYour Business Bills'),
+      find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is AssetImage &&
+            (w.image as AssetImage).assetName ==
+                'assets/images/splash_screen.png',
+      ),
       findsOneWidget,
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();

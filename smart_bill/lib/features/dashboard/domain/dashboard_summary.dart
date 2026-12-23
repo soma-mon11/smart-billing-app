@@ -1,4 +1,4 @@
-enum InvoiceStatus { paid, unpaid, overdue }
+enum InvoiceStatus { paid, partiallyPaid, unpaid, overdue }
 
 /// Lightweight summary model for a recent invoice row on the dashboard.
 class RecentInvoiceItem {
